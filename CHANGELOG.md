@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.5.1](https://github.com/andrewtryder/docknet/compare/v2.5.0...v2.5.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* configure release automation and add MIT license ([7c12cfe](https://github.com/andrewtryder/docknet/commit/7c12cfe0b513984deb4806a629b946bc46607ca6))
+
 ## [2.5.0](https://github.com/andrewtryder/docknet/compare/v2.1.0...v2.5.0) (2026-11-18)
 
 
