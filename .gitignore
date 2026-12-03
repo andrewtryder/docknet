@@ -18,6 +18,7 @@ xcuserdata/
 *~
 
 # Local temporary files
+.env
 .build/
 dist/
 *.app

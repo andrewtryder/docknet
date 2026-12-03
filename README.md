@@ -150,6 +150,10 @@ The hook checks staged Swift files with both tools. It requires fully staged Swi
 
 Release Please opens release pull requests from conventional commits. It selects future versions automatically from those commits. GitHub Actions must be allowed to create pull requests in the repository settings.
 
+By default, pull requests created with `GITHUB_TOKEN` do not trigger the usual pull request workflows. To run CI automatically on release pull requests, set the repository secret `RELEASE_PLEASE_TOKEN` to a GitHub token with access to this repository and write permissions for contents and pull requests. Without that secret, Release Please falls back to `GITHUB_TOKEN`.
+
+When a release is created, Release Please calls the Release workflow to build and upload the DMG and checksum. If that build is canceled or fails after the release is created, run the **Release** workflow manually with the existing tag (for example, `v2.5.0`) to rebuild and upload the assets. For tags created outside Release Please, run the workflow manually as well.
+
 ### Signing
 
 DockNet is currently an independent, ad-hoc signed, not Developer ID signed, and not notarized project.
@@ -161,6 +165,8 @@ Because published builds are not notarized by Apple, macOS may display a securit
 ## About
 
 DockNet was created by **Andrew Ryder**.
+
+DockNet is licensed under the [MIT License](LICENSE).
 
 [View DockNet on GitHub](https://github.com/andrewtryder/docknet)
 
