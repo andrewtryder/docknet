@@ -38,7 +38,7 @@ jobs:
           echo "Validated Version: ${VERSION}"
 
       - name: Checkout Tagged Commit
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ steps.version.outputs.tag }}
           fetch-depth: 0
