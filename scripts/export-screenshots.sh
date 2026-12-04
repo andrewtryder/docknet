@@ -2,7 +2,15 @@
 set -euo pipefail
 result_dir="$1"
 output_dir="$2"
-latest=$(find "$result_dir" -maxdepth 1 -name "*.xcresult" -print 2>/dev/null | sort | tail -n 1)
+latest=$(python3 - "$result_dir" <<'PYCODE'
+import sys
+from pathlib import Path
+
+results = list(Path(sys.argv[1]).glob("*.xcresult"))
+if results:
+    print(max(results, key=lambda path: path.stat().st_mtime))
+PYCODE
+)
 if [ -z "$latest" ]; then
     echo "No test result bundle found in $result_dir" >&2
     exit 1

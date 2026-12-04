@@ -1,5 +1,6 @@
 import XCTest
 
+@MainActor
 final class DockNetLiveUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false

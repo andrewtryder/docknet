@@ -1,0 +1,76 @@
+# Keep disabled until default setup is switched off; see docs/ci.md.
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'DockNet/**'
+      - 'DockNetTests/**'
+      - 'DockNetUITests/**'
+      - 'DockNet.xcodeproj/**'
+      - 'project.yml'
+      - 'Makefile'
+      - 'scripts/**'
+      - '.github/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'DockNet/**'
+      - 'DockNetTests/**'
+      - 'DockNetUITests/**'
+      - 'DockNet.xcodeproj/**'
+      - 'project.yml'
+      - 'Makefile'
+      - 'scripts/**'
+      - '.github/**'
+  schedule:
+    - cron: '23 7 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+  actions: read
+
+jobs:
+  swift:
+    if: vars.CODEQL_ADVANCED_ENABLED == 'true'
+    name: Analyze Swift
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+      - name: Initialize Swift CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: swift
+          build-mode: manual
+      - name: Build app with instrumentation
+        run: |
+          xcodebuild -version
+          time xcodebuild -project DockNet.xcodeproj -scheme DockNet \
+            -configuration Debug -destination 'platform=macOS' \
+            -derivedDataPath "$RUNNER_TEMP/codeql-derived-data" build
+      - name: Analyze Swift
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:swift
+  actions:
+    if: vars.CODEQL_ADVANCED_ENABLED == 'true'
+    name: Analyze GitHub Actions
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Initialize Actions CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: actions
+          build-mode: none
+      - name: Analyze GitHub Actions
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:actions

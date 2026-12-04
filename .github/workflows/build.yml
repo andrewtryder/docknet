@@ -2,42 +2,82 @@ name: CI
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   pull_request:
-    branches:
-      - main
+    branches: [main]
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build-and-test:
-    name: Build & Test
-    runs-on: macos-15
-
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      unit: ${{ steps.filter.outputs.unit }}
+      ui: ${{ steps.filter.outputs.ui }}
+      quality: ${{ steps.filter.outputs.quality }}
+      workflows: ${{ steps.filter.outputs.workflows }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Validate Xcode toolchain
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Test CI and release selection
+        run: python3 -m unittest discover -s scripts/tests -v
+      - name: Check whitespace
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.sha }}
         run: |
-          xcodebuild -version
-          major=$(xcodebuild -version | awk '/^Xcode / { split($2, v, "."); print v[1] }')
-          test "$major" -ge 15
+          if git cat-file -e "${BASE}^{commit}" 2>/dev/null; then
+            git diff --check "$BASE" "$HEAD"
+          fi
+      - name: Select validation
+        id: filter
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.sha }}
+        run: ./scripts/ci-changes.sh "$BASE" "$HEAD"
+      - name: Validate GitHub Actions workflows
+        if: steps.filter.outputs.workflows == 'true'
+        run: |
+          shopt -s nullglob
+          files=(.github/workflows/*.yml .github/workflows/*.yaml)
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 "${files[@]}"
 
+  macos:
+    name: macOS validation
+    needs: changes
+    if: needs.changes.outputs.quality == 'true'
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate Xcode toolchain
+        run: xcodebuild -version
       - name: Check formatting
-        run: make format-check
-
+        run: time make format-check
       - name: Lint Swift
-        run: make lint
-
+        run: time make lint
+      - name: Run unit and deterministic UI tests
+        if: needs.changes.outputs.unit == 'true' && needs.changes.outputs.ui == 'true'
+        run: time make test-all
       - name: Run unit tests
-        run: make test-unit
-
+        if: needs.changes.outputs.unit == 'true' && needs.changes.outputs.ui != 'true'
+        run: time make test-unit
       - name: Run deterministic UI tests
-        run: make test-ui
-
+        if: needs.changes.outputs.ui == 'true' && needs.changes.outputs.unit != 'true'
+        run: time make test-ui
+      - name: Export screenshots after failure
+        if: failure() && needs.changes.outputs.ui == 'true'
+        run: make export-screenshots || true
       - name: Upload UI screenshots
         if: always()
         uses: actions/upload-artifact@v7
@@ -45,3 +85,30 @@ jobs:
           name: ui-screenshots
           path: build/screenshots/
           if-no-files-found: ignore
+      - name: Upload test results on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: build/DerivedData/Logs/Test/*.xcresult
+          if-no-files-found: ignore
+
+  build-and-test:
+    name: Build & Test
+    needs: [changes, macos]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require selected validation to pass
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          MACOS_RESULT: ${{ needs.macos.result }}
+          QUALITY: ${{ needs.changes.outputs.quality }}
+        run: |
+          test "$CHANGES_RESULT" = success
+          if [ "$QUALITY" = true ]; then
+            test "$MACOS_RESULT" = success
+          else
+            test "$MACOS_RESULT" = skipped
+          fi

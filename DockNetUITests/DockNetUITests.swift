@@ -1,5 +1,6 @@
 import XCTest
 
+@MainActor
 final class DockNetUITests: XCTestCase {
     private var currentApp: XCUIApplication?
 
@@ -7,9 +8,11 @@ final class DockNetUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    override func tearDownWithError() throws {
-        currentApp?.terminate()
-        currentApp = nil
+    override func tearDown() async throws {
+        await MainActor.run {
+            currentApp?.terminate()
+            currentApp = nil
+        }
     }
 
     private func launchApp(scenario: String, stateFile: String? = nil) -> XCUIApplication {

@@ -2,6 +2,8 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := all
 PROJECT := DockNet.xcodeproj
 SCHEME := DockNet
+UNIT_SCHEME := DockNetUnitTests
+UI_SCHEME := DockNetUITests
 CONFIGURATION := Debug
 DESTINATION := platform=macOS
 BUILD_DIR := $(CURDIR)/build
@@ -13,7 +15,7 @@ INSTALLED_APP := $(INSTALL_DIR)/DockNet.app
 # Optional xcbeautify formatter
 BEAUTIFY := $(shell command -v xcbeautify 2> /dev/null)
 
-.PHONY: tools lint format format-check install-hooks all build release-build test test-unit test-ui test-ui-live test-notification test-all clean install run diagnose watch live-status regenerate-project help
+.PHONY: test-scripts release-check benchmark check-fast check ci build-tests test-unit-fast test-ui-fast clean-tools export-screenshots tools lint format format-check install-hooks all build release-build test test-unit test-ui test-ui-live test-notification test-all clean install run diagnose watch live-status regenerate-project help
 
 tools:
 	@./scripts/install-quality-tools.sh
@@ -35,6 +37,14 @@ all: build
 
 help:
 	@echo "DockNet Build Targets:"
+	@echo "  make check / check-fast   - Quality checks plus unit tests / quality checks only"
+	@echo "  make test-scripts        - Validate CI and release selection logic"
+	@echo "  make ci                  - Full local validation"
+	@echo "  make release-check       - Full validation and release package verification"
+	@echo "  make benchmark           - Time incremental build, unit, and UI tests"
+	@echo "  make build-tests         - Compile test products for fast test targets"
+	@echo "  make test-unit-fast / test-ui-fast - Run previously built test products"
+	@echo "  make clean-tools         - Remove downloaded quality tools"
 	@echo "  make tools               - Install checksum-verified quality tools locally"
 	@echo "  make format              - Format Swift sources and tests"
 	@echo "  make format-check        - Check Swift formatting"
@@ -77,7 +87,7 @@ test-unit:
 	@mkdir -p $(BUILD_DIR)
 	@set -o pipefail; xcodebuild \
 		-project $(PROJECT) \
-		-scheme $(SCHEME) \
+		-scheme $(UNIT_SCHEME) \
 		-configuration $(CONFIGURATION) \
 		-destination '$(DESTINATION)' \
 		-derivedDataPath $(DERIVED_DATA) \
@@ -89,7 +99,7 @@ test-ui:
 	@mkdir -p $(BUILD_DIR)
 	@set -o pipefail; xcodebuild \
 		-project $(PROJECT) \
-		-scheme $(SCHEME) \
+		-scheme $(UI_SCHEME) \
 		-configuration $(CONFIGURATION) \
 		-destination '$(DESTINATION)' \
 		-derivedDataPath $(DERIVED_DATA) \
@@ -127,6 +137,51 @@ test-all:
 		-only-testing:DockNetUITests/DockNetUITests \
 		test $(if $(BEAUTIFY),| xcbeautify)
 	@$(MAKE) export-screenshots
+
+# Fast targets reuse the products from build-tests. Rebuild after any source change.
+test-scripts:
+	@python3 -m unittest discover -s scripts/tests -v
+
+check-fast: format-check lint test-scripts
+
+check: check-fast test-unit
+
+ci: check-fast test-all
+
+# Release packaging overwrites the matching version's files in dist/.
+release-check: ci
+	@$(MAKE) release-build
+
+# Results include any reusable DerivedData; use a clean build for cold timings.
+benchmark:
+	@echo "Incremental app build:"
+	@/usr/bin/time -p $(MAKE) build
+	@echo "Unit tests:"
+	@/usr/bin/time -p $(MAKE) test-unit
+	@echo "Deterministic UI tests:"
+	@/usr/bin/time -p $(MAKE) test-ui
+
+build-tests:
+	@mkdir -p $(BUILD_DIR)
+	@set -o pipefail; xcodebuild -project $(PROJECT) -scheme $(SCHEME) \
+		-configuration $(CONFIGURATION) -destination '$(DESTINATION)' \
+		-derivedDataPath $(DERIVED_DATA) build-for-testing $(if $(BEAUTIFY),| xcbeautify)
+
+test-unit-fast:
+	@set -o pipefail; xcodebuild -project $(PROJECT) -scheme $(SCHEME) \
+		-configuration $(CONFIGURATION) -destination '$(DESTINATION)' \
+		-derivedDataPath $(DERIVED_DATA) -only-testing:DockNetTests \
+		test-without-building $(if $(BEAUTIFY),| xcbeautify)
+
+test-ui-fast:
+	@set -o pipefail; xcodebuild -project $(PROJECT) -scheme $(SCHEME) \
+		-configuration $(CONFIGURATION) -destination '$(DESTINATION)' \
+		-derivedDataPath $(DERIVED_DATA) -only-testing:DockNetUITests/DockNetUITests \
+		test-without-building $(if $(BEAUTIFY),| xcbeautify)
+	@$(MAKE) export-screenshots
+
+clean-tools:
+	@rm -rf $(BUILD_DIR)/tools
 
 export-screenshots:
 	@./scripts/export-screenshots.sh "$(DERIVED_DATA)/Logs/Test" "$(BUILD_DIR)/screenshots"
