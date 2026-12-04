@@ -83,8 +83,9 @@ jobs:
           ref: ${{ needs.validation.outputs.sha }}
           fetch-depth: 0
 
-      - name: Validate Xcode toolchain
+      - name: Validate Apple Silicon and Xcode toolchain
         run: |
+          test "$(uname -m)" = arm64
           xcodebuild -version
           major=$(xcodebuild -version | awk '/^Xcode / { split($2, v, "."); print v[1] }')
           test "$major" -ge 15

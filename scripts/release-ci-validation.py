@@ -13,9 +13,13 @@ import time
 
 def full_validation(jobs):
     for job in jobs:
-        if job.get("name") not in ("macOS validation", "Build & Test"):
-            continue
         if job.get("conclusion") != "success":
+            continue
+        # This job name is assigned only when CI selects and runs both suites.
+        # It remains available even when GitHub omits individual step details.
+        if job.get("name") == "Full test validation":
+            return True
+        if job.get("name") not in ("macOS validation", "Build & Test"):
             continue
         steps = {step.get("name"): step.get("conclusion") for step in job.get("steps", [])}
         quality = all(steps.get(name) == "success" for name in ("Check formatting", "Lint Swift"))

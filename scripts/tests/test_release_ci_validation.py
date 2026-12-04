@@ -27,6 +27,11 @@ class ReleaseCIValidationTests(unittest.TestCase):
         self.assertTrue(validation.full_validation([job(*self.quality, self.combined)]))
         self.assertTrue(validation.full_validation([job(*self.quality, *self.separate, name="Build & Test")]))
 
+    def test_full_validation_job_proves_both_suites_without_step_metadata(self):
+        self.assertTrue(validation.full_validation([job(name="Full test validation")]))
+        self.assertFalse(validation.full_validation([job(name="Full test validation", conclusion="skipped")]))
+        self.assertFalse(validation.full_validation([job(name="Full test validation", conclusion="failure")]))
+
     def test_rejects_partial_skipped_failed_or_wrong_jobs(self):
         self.assertFalse(validation.full_validation([job(*self.quality, self.separate[0])]))
         self.assertFalse(validation.full_validation([job(*self.quality, self.combined, conclusion="failure")]))

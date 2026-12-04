@@ -14,8 +14,10 @@ are treated as deletion plus addition; unknown paths default to full validation.
 If the base commit is unavailable, full validation runs. Formatting and linting
 run for every macOS validation. Full validation runs both suites in one test
 operation, excluding the observational live-network UI test. Failed test result
-bundles and available screenshots are uploaded for diagnosis. Xcode 16.4 on
-macOS 15 is selected explicitly; review this pin when updating runner images.
+bundles and available screenshots are uploaded for diagnosis. macOS jobs check
+that they run on Apple Silicon, and Xcode 16.4 on macOS 15 is selected
+explicitly; review this pin when updating runner images. The app and test
+targets build arm64 only, and release packaging rejects Intel slices.
 
 Run `make check-fast` for formatting, lint and CI/release selection script tests,
 `make check` to add unit tests, and `make ci` for full local validation. `make build-tests` compiles both test
@@ -28,8 +30,10 @@ The shared `DockNet`, `DockNetUnitTests`, and `DockNetUITests` schemes are
 regenerated from `project.yml` with `make regenerate-project`.
 
 Release resolves the tag to a commit before requesting a macOS runner. It reuses
-CI only when a successful `main` push run for that exact SHA contains successful
-formatting, linting, unit tests and deterministic UI tests. A pending run gets
+CI only when a successful `main` push run for that exact SHA has a successful
+`Full test validation` job (assigned only when formatting, linting, and both
+suites run), or an older job with all four successful steps. This job-level
+proof is usable even if GitHub omits step details. A pending run gets
 up to 10 minutes to finish; if no qualifying result is available, the release
 job runs all four checks on the tagged commit itself. A lookup failure also falls
 back to full validation. The release job checks out the resolved SHA and checks

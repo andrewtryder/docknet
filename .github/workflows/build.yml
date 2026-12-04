@@ -51,7 +51,7 @@ jobs:
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 "${files[@]}"
 
   macos:
-    name: macOS validation
+    name: ${{ needs.changes.outputs.unit == 'true' && needs.changes.outputs.ui == 'true' && 'Full test validation' || 'macOS validation' }}
     needs: changes
     if: needs.changes.outputs.quality == 'true'
     runs-on: macos-15
@@ -60,8 +60,10 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
-      - name: Validate Xcode toolchain
-        run: xcodebuild -version
+      - name: Validate Apple Silicon and Xcode toolchain
+        run: |
+          test "$(uname -m)" = arm64
+          xcodebuild -version
       - name: Check formatting
         run: time make format-check
       - name: Lint Swift
