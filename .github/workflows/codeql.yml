@@ -54,7 +54,7 @@ jobs:
         run: |
           xcodebuild -version
           time xcodebuild -project DockNet.xcodeproj -scheme DockNet \
-            -configuration Debug -destination 'platform=macOS' \
+            -configuration Debug -destination 'generic/platform=macOS' \
             -derivedDataPath "$RUNNER_TEMP/codeql-derived-data" build
       - name: Analyze Swift
         uses: github/codeql-action/analyze@v4
