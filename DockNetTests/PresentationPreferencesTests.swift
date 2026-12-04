@@ -6,21 +6,19 @@ final class PresentationPreferencesTests: XCTestCase {
     private var testDefaults: UserDefaults!
     private var suiteName: String!
 
-    override func setUp() {
-        super.setUp()
-        MainActor.assumeIsolated {
+    override func setUp() async throws {
+        await MainActor.run {
             suiteName = "com.andrewtryder.docknet.tests.presentation.\(UUID().uuidString)"
             testDefaults = UserDefaults(suiteName: suiteName)!
         }
     }
 
-    override func tearDown() {
-        MainActor.assumeIsolated {
+    override func tearDown() async throws {
+        await MainActor.run {
             testDefaults.removePersistentDomain(forName: suiteName)
             testDefaults = nil
             suiteName = nil
         }
-        super.tearDown()
     }
 
     /// 1. PresentationStyle enum coverage
@@ -371,21 +369,19 @@ final class DetailedPresentationLifecycleTests: XCTestCase {
     private var testDefaults: UserDefaults!
     private var suiteName: String!
 
-    override func setUp() {
-        super.setUp()
-        MainActor.assumeIsolated {
+    override func setUp() async throws {
+        await MainActor.run {
             suiteName = "com.andrewtryder.docknet.tests.lifecycle.\(UUID().uuidString)"
             testDefaults = UserDefaults(suiteName: suiteName)!
         }
     }
 
-    override func tearDown() {
-        MainActor.assumeIsolated {
+    override func tearDown() async throws {
+        await MainActor.run {
             testDefaults.removePersistentDomain(forName: suiteName)
             testDefaults = nil
             suiteName = nil
         }
-        super.tearDown()
     }
 
     /// 12. CompactMenuBuilder uses valid compile-time selectors handled by StatusItemController

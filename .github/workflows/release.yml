@@ -15,48 +15,92 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
-  release:
-    name: Build & Publish Release
-    runs-on: macos-15
-
+  validation:
+    name: Resolve tag and find CI validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+      tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.tag.outputs.version }}
+      reuse_ci: ${{ steps.ci.outputs.reuse }}
     steps:
-      - name: Resolve and Validate Tag
-        id: version
+      - name: Validate tag name
+        id: tag
+        env:
+          TAG: ${{ inputs.tag }}
         run: |
-          TAG="${{ inputs.tag || github.ref_name }}"
-          # Strict SemVer regex: ^v[0-9]+\.[0-9]+\.[0-9]+$
-          if [[ ! "${TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "ERROR: Tag '${TAG}' does not match required SemVer format '^v[0-9]+\.[0-9]+\.[0-9]+$'" >&2
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "ERROR: Tag must match ^v[0-9]+\.[0-9]+\.[0-9]+$" >&2
             exit 1
           fi
-          VERSION="${TAG#v}"
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "Validated Tag:     ${TAG}"
-          echo "Validated Version: ${VERSION}"
-
-      - name: Checkout Tagged Commit
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+      - name: Checkout workflow tools
         uses: actions/checkout@v7
         with:
-          ref: ${{ steps.version.outputs.tag }}
+          path: workflow-source
+      - name: Checkout tag
+        uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ steps.tag.outputs.tag }}
+          path: tagged-source
+      - name: Resolve tag to commit
+        id: commit
+        run: echo "sha=$(git -C tagged-source rev-parse 'HEAD^{commit}')" >> "$GITHUB_OUTPUT"
+      - name: Find full CI validation for commit
+        id: ci
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          result=$(python3 workflow-source/scripts/release-ci-validation.py --repo "$GITHUB_REPOSITORY" --sha "$TAG_SHA")
+          echo "reuse=$result" >> "$GITHUB_OUTPUT"
+
+  release:
+    name: Build & Publish Release
+    needs: validation
+    runs-on: macos-15
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+      TAG: ${{ needs.validation.outputs.tag }}
+      TAG_SHA: ${{ needs.validation.outputs.sha }}
+      VERSION: ${{ needs.validation.outputs.version }}
+
+    steps:
+      - name: Checkout resolved tagged commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.validation.outputs.sha }}
           fetch-depth: 0
 
-      - name: Validate Xcode toolchain
+      - name: Validate Apple Silicon and Xcode toolchain
         run: |
+          test "$(uname -m)" = arm64
           xcodebuild -version
           major=$(xcodebuild -version | awk '/^Xcode / { split($2, v, "."); print v[1] }')
           test "$major" -ge 15
 
-      - name: Run Unit Tests
-        run: make test-unit
+      - name: Validate tagged commit when full CI is unavailable
+        if: needs.validation.outputs.reuse_ci != 'true'
+        run: |
+          make format-check
+          make lint
+          make test-unit
+          make test-ui
 
       - name: Build Apple Silicon Release DMG
         run: |
-          make release-build \
-            VERSION="${{ steps.version.outputs.version }}" \
-            BUILD_NUMBER="${GITHUB_RUN_NUMBER}"
+          make release-build VERSION="$VERSION" BUILD_NUMBER="$GITHUB_RUN_NUMBER"
 
       - name: Prepare Release Notes Notice
         id: notes
@@ -69,11 +113,18 @@ jobs:
           SHA-256 checksum is included with the download.
           EOF
 
+      - name: Verify tag still points to the validated commit
+        run: |
+          git fetch --force --no-tags origin "refs/tags/$TAG:refs/tags/$TAG"
+          current_sha=$(git rev-parse "refs/tags/$TAG^{commit}")
+          test "$current_sha" = "$TAG_SHA" || {
+            echo "ERROR: Tag $TAG moved after validation; refusing to publish." >&2
+            exit 1
+          }
+
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.version.outputs.tag }}
-          VERSION: ${{ steps.version.outputs.version }}
         run: |
           DMG_PATH="dist/DockNet-${VERSION}-macOS-arm64.dmg"
           CHECKSUM_PATH="dist/DockNet-${VERSION}-macOS-arm64.dmg.sha256"

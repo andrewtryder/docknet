@@ -98,3 +98,19 @@ schemes:
       targets:
         - DockNetTests
         - DockNetUITests
+  DockNetUnitTests:
+    build:
+      targets:
+        DockNet: all
+        DockNetTests: [test]
+    test:
+      config: Debug
+      targets: [DockNetTests]
+  DockNetUITests:
+    build:
+      targets:
+        DockNet: all
+        DockNetUITests: [test]
+    test:
+      config: Debug
+      targets: [DockNetUITests]

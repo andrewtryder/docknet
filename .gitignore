@@ -22,3 +22,7 @@ xcuserdata/
 .build/
 dist/
 *.app
+
+# Python test caches
+__pycache__/
+*.py[cod]
