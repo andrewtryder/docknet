@@ -42,29 +42,26 @@ architecture and checksum checks remain in the release script. GitHub Actions
 runs and their job details must remain available for CI reuse; expired or partial
 runs simply trigger the fallback.
 
-GitHub's default CodeQL setup currently scans Swift and Actions. The
-[advanced workflow](../.github/workflows/codeql.yml) is present but its jobs
-stay skipped until the repository variable `CODEQL_ADVANCED_ENABLED` is set to
-`true`. Once activated, it scans Actions on Linux and builds the app explicitly
-for Swift on macOS. Relevant source/configuration changes, weekly schedules,
-and manual dispatch trigger it. The paths are conservative, so test-only
-changes also trigger Swift analysis.
+The [advanced CodeQL workflow](../.github/workflows/codeql.yml) scans Actions
+on Linux and builds the app explicitly for Swift on Apple Silicon. Default
+CodeQL setup is disabled, and the repository variable `CODEQL_ADVANCED_ENABLED`
+is set to `true`. Relevant source/configuration changes, a weekly schedule, and
+manual dispatch trigger the workflow. Test-only changes also trigger Swift
+analysis. Keep the variable enabled while advanced scanning is in use; when it
+is unset or different from `true`, both jobs are skipped.
 
-To switch without silently losing security coverage:
+Both languages uploaded successful analyses on `main` in [run 47257807289](https://github.com/andrewtryder/docknet/actions/runs/47257807289).
+The Swift job took 12m 52s after starting, including an 11m 9s instrumented
+build; it waited about 21 minutes before the job started. This single hosted
+run did not meet the proposed under-10-minute execution target and queue times
+remain outside repository control.
 
-1. Merge the workflow with its activation variable unset, and confirm default
-   CodeQL continues to scan. GitHub default setup blocks advanced uploads and
-   can disable advanced workflows.
-2. In repository settings, switch from default to advanced setup; enable the
-   workflow if GitHub disabled it. Set `CODEQL_ADVANCED_ENABLED` to `true`,
-   then immediately dispatch the workflow on the default branch.
-3. Confirm both language jobs complete and their analyses appear in code scanning.
-   Compare the Swift build and total execution times with previous default scans.
-   If either fails, restore default setup and unset the variable until the
-   advanced configuration works.
-
-The setting change and hosted validation have not been performed. See [GitHub's
-advanced setup instructions](https://docs.github.com/en/code-security/how-tos/find-and-fix-code-vulnerabilities/configure-code-scanning/configuring-advanced-setup-for-code-scanning).
+If advanced scanning must be rolled back, restore GitHub's default CodeQL setup
+and confirm its scans run before disabling the advanced workflow or unsetting
+`CODEQL_ADVANCED_ENABLED`. Default setup blocks advanced uploads and can
+disable advanced workflows. When switching back, follow [GitHub's advanced
+setup instructions](https://docs.github.com/en/code-security/how-tos/find-and-fix-code-vulnerabilities/configure-code-scanning/configuring-advanced-setup-for-code-scanning),
+then confirm both languages upload results.
 
 A portable core is a separate architectural change. `NetworkInterfaceInfo`,
 `WiredInterfaceState`, `EthernetHealthState`, `PhysicalTransport`, and
