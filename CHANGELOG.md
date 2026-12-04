@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.5.2](https://github.com/andrewtryder/docknet/compare/v2.5.1...v2.5.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* **ci:** build CodeQL Swift for generic macOS destination ([22f0c89](https://github.com/andrewtryder/docknet/commit/22f0c89e035e38c84c3431f78570913f6379e8fd))
+* **ci:** build CodeQL Swift for generic macOS destination ([c4e54ba](https://github.com/andrewtryder/docknet/commit/c4e54ba2ef50b131f2271f66c74dd1aa4c174b3e))
+
 ## [2.5.1](https://github.com/andrewtryder/docknet/compare/v2.5.0...v2.5.1) (2026-12-03)
 
 
