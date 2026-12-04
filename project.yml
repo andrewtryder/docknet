@@ -46,7 +46,7 @@ targets:
         CODE_SIGN_STYLE: Manual
         DEVELOPMENT_TEAM: ''
         ARCHS: arm64
-        MARKETING_VERSION: 2.5.1
+        MARKETING_VERSION: 2.5.2
         CURRENT_PROJECT_VERSION: '2'
   DockNetTests:
     type: bundle.unit-test
@@ -102,15 +102,19 @@ schemes:
     build:
       targets:
         DockNet: all
-        DockNetTests: [test]
+        DockNetTests:
+          - test
     test:
       config: Debug
-      targets: [DockNetTests]
+      targets:
+        - DockNetTests
   DockNetUITests:
     build:
       targets:
         DockNet: all
-        DockNetUITests: [test]
+        DockNetUITests:
+          - test
     test:
       config: Debug
-      targets: [DockNetUITests]
+      targets:
+        - DockNetUITests
