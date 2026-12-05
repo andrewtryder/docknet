@@ -38,7 +38,7 @@ up to 10 minutes to finish; if no qualifying result is available, the release
 job runs all four checks on the tagged commit itself. A lookup failure also falls
 back to full validation. The release job checks out the resolved SHA and checks
 that the tag still points to it before publishing. It verifies that the tag,
-manifest, XcodeGen input and generated project versions agree before packaging.
+manifest, `version.txt`, XcodeGen input and generated project versions agree before packaging.
 Existing package, signature,
 architecture and checksum checks remain in the release script. GitHub Actions
 runs and their job details must remain available for CI reuse; expired or partial
@@ -53,7 +53,7 @@ Python and Actions; missing or divergent history, empty diffs, deletions and
 mode changes select all. Manual and weekly scans select all languages. Runs do
 not cancel one another, protecting pending production and scheduled scans.
 
-Release metadata skips Swift only if the manifest, `project.yml` and both
+Release metadata skips Swift only if the manifest, `version.txt`, `project.yml` and both
 project version fields make the same exact version transition, have regular
 file modes, and contain no other changes. This is independent of release CI
 reuse: metadata-only CI is never proof of full validation. Python is development

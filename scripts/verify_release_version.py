@@ -10,12 +10,14 @@ def verify(version):
     if not re.fullmatch(r'\d+\.\d+\.\d+', version):
         raise ValueError('invalid release version')
     manifest = json.loads(Path('.release-please-manifest.json').read_text())
+    version_file = Path('version.txt').read_text()
     project = Path('project.yml').read_text()
     generated = Path('DockNet.xcodeproj/project.pbxproj').read_text()
     yaml_versions = re.findall(r'(?m)^        MARKETING_VERSION: (\d+\.\d+\.\d+)\s*$', project)
     xcode_versions = re.findall(r'(?m)^\s*MARKETING_VERSION = (\d+\.\d+\.\d+); /\* x-release-please-version \*/$', generated)
-    if manifest != {'.': version} or yaml_versions != [version] or xcode_versions != [version, version]:
-        raise ValueError('tag, manifest, project.yml, and generated project versions must agree')
+    if (manifest != {'.': version} or version_file != version + '\n' or
+            yaml_versions != [version] or xcode_versions != [version, version]):
+        raise ValueError('tag, manifest, version.txt, project.yml, and generated project versions must agree')
 
 
 if __name__ == '__main__':

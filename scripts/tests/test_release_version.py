@@ -17,7 +17,7 @@ class ReleaseVersionTests(unittest.TestCase):
             old_cwd = os.getcwd()
             try:
                 os.chdir(temp)
-                for name in ('.release-please-manifest.json', 'project.yml', 'DockNet.xcodeproj/project.pbxproj'):
+                for name in ('.release-please-manifest.json', 'version.txt', 'project.yml', 'DockNet.xcodeproj/project.pbxproj'):
                     path = Path(name)
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_text((ROOT / name).read_text())
@@ -25,6 +25,10 @@ class ReleaseVersionTests(unittest.TestCase):
                 module.verify(version)
                 with self.assertRaises(ValueError):
                     module.verify('99.99.99')
+                Path('version.txt').write_text('99.99.99\n')
+                with self.assertRaises(ValueError):
+                    module.verify(version)
+                Path('version.txt').write_text(version + '\n')
                 project = Path('DockNet.xcodeproj/project.pbxproj')
                 project.write_text(project.read_text().replace(version, '99.99.99', 1))
                 with self.assertRaises(ValueError):
