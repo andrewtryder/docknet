@@ -68,6 +68,27 @@ class CodeQLSelectionTests(unittest.TestCase):
         self.write('DockNet/App/new.swift')
         self.assertEqual(self.commit(), set(module.LANGUAGES))
 
+    def test_incomplete_metadata_and_unrelated_project_changes(self):
+        self.release()
+        self.git('checkout', '--', 'project.yml')
+        self.assertEqual(self.commit(), set(module.LANGUAGES))
+        self.git('reset', '--hard', self.base)
+        self.release()
+        project = Path('project.yml')
+        project.write_text(project.read_text().replace('ARCHS: arm64', 'ARCHS: x86_64', 1))
+        self.assertEqual(self.commit(), set(module.LANGUAGES))
+
+    def test_release_metadata_mode_change(self):
+        self.release()
+        Path('project.yml').chmod(0o755)
+        self.assertEqual(self.commit(), set(module.LANGUAGES))
+
+    def test_downgrade_requires_full_analysis(self):
+        old = json.loads(Path('.release-please-manifest.json').read_text())['.']
+        for name in module.PATTERNS:
+            self.write(name, Path(name).read_text().replace(old, '0.0.0'))
+        self.assertEqual(self.commit(), set(module.LANGUAGES))
+
     def test_paths(self):
         cases = [('README.md', set()), ('DockNetTests/new.swift', set()),
                  ('DockNetUITests/new.swift', set()), ('scripts/release-ci-validation.py', {'python'}),

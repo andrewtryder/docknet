@@ -63,6 +63,9 @@ def classify(event, base, head='HEAD'):
             versions = [transition(p, base, head) for p in PATTERNS]
             if None in versions or len(set(versions)) != 1:
                 return all_languages, 'invalid or inconsistent release metadata'
+            old, new = versions[0]
+            if tuple(map(int, new.split('.'))) <= tuple(map(int, old.split('.'))):
+                return all_languages, 'release version did not increase'
         selected = set()
         for path in paths:
             if path in PATTERNS:
