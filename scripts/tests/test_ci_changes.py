@@ -86,6 +86,15 @@ class ChangeSelectionTests(unittest.TestCase):
         self.assertEqual(self.selection("0" * 40, self.base), expected)
         self.assertEqual(self.selection(self.base, "0" * 40), expected)
 
+    def test_empty_and_divergent_histories_run_everything(self):
+        expected = {"unit": "true", "ui": "true", "quality": "true", "workflows": "true"}
+        self.assertEqual(self.selection(self.base, self.base), expected)
+        self.write("README.md", "first\n")
+        other = self.commit()
+        self.git("reset", "--hard", self.base)
+        self.write("README.md", "second\n")
+        self.assertEqual(self.selection(other, self.commit()), expected)
+
 
 if __name__ == "__main__":
     unittest.main()

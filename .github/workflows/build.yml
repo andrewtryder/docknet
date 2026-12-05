@@ -107,8 +107,17 @@ jobs:
           CHANGES_RESULT: ${{ needs.changes.result }}
           MACOS_RESULT: ${{ needs.macos.result }}
           QUALITY: ${{ needs.changes.outputs.quality }}
+          UNIT: ${{ needs.changes.outputs.unit }}
+          UI: ${{ needs.changes.outputs.ui }}
+          WORKFLOWS: ${{ needs.changes.outputs.workflows }}
         run: |
           test "$CHANGES_RESULT" = success
+          for value in "$QUALITY" "$UNIT" "$UI" "$WORKFLOWS"; do
+            case "$value" in true|false) ;; *) exit 1 ;; esac
+          done
+          if [ "$UNIT" = true ] || [ "$UI" = true ]; then
+            test "$QUALITY" = true
+          fi
           if [ "$QUALITY" = true ]; then
             test "$MACOS_RESULT" = success
           else

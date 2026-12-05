@@ -1,78 +1,138 @@
-# Keep disabled until default setup is switched off; see docs/ci.md.
 name: CodeQL
-
 on:
   push:
     branches: [main]
-    paths:
-      - 'DockNet/**'
-      - 'DockNetTests/**'
-      - 'DockNetUITests/**'
-      - 'DockNet.xcodeproj/**'
-      - 'project.yml'
-      - 'Makefile'
-      - 'scripts/**'
-      - '.github/**'
   pull_request:
     branches: [main]
-    paths:
-      - 'DockNet/**'
-      - 'DockNetTests/**'
-      - 'DockNetUITests/**'
-      - 'DockNet.xcodeproj/**'
-      - 'project.yml'
-      - 'Makefile'
-      - 'scripts/**'
-      - '.github/**'
   schedule:
     - cron: '23 7 * * 1'
   workflow_dispatch:
 
 permissions:
   contents: read
-  security-events: write
-  actions: read
+
+# Each run has its own group: a metadata-only update must never cancel a
+# pending scan of production changes, including on a pull request.
+concurrency:
+  group: codeql-${{ github.run_id }}
+  cancel-in-progress: false
 
 jobs:
+  changes:
+    name: Classify CodeQL changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      swift: ${{ steps.classify.outputs.swift }}
+      interpreted: ${{ steps.classify.outputs.interpreted }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Require advanced scanning configuration
+        env:
+          ENABLED: ${{ vars.CODEQL_ADVANCED_ENABLED }}
+        run: test "$ENABLED" = true
+      - id: classify
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python3 scripts/codeql_changes.py
+
   swift:
-    if: vars.CODEQL_ADVANCED_ENABLED == 'true'
     name: Analyze Swift
+    needs: changes
+    if: needs.changes.outputs.swift == 'true'
     runs-on: macos-15
     timeout-minutes: 45
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
     env:
       DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
-      - name: Validate Apple Silicon runner
-        run: test "$(uname -m)" = arm64
+      - name: Validate Apple Silicon runner and Xcode
+        run: |
+          test "$(uname -m)" = arm64
+          xcodebuild -version
       - name: Initialize Swift CodeQL
         uses: github/codeql-action/init@v4
         with:
           languages: swift
           build-mode: manual
+          db-location: ${{ runner.temp }}/docknet-codeql-db
       - name: Build app with instrumentation
         run: |
-          xcodebuild -version
+          set -euo pipefail
           time xcodebuild -project DockNet.xcodeproj -scheme DockNet \
             -configuration Debug -destination 'generic/platform=macOS' \
-            -derivedDataPath "$RUNNER_TEMP/codeql-derived-data" build
+            -derivedDataPath "$RUNNER_TEMP/codeql-derived-data" \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            COMPILATION_CACHE_ENABLE_CACHING=NO SWIFT_ENABLE_COMPILE_CACHE=NO \
+            SWIFT_USE_INTEGRATED_DRIVER=NO build
       - name: Analyze Swift
         uses: github/codeql-action/analyze@v4
         with:
           category: /language:swift
-  actions:
-    if: vars.CODEQL_ADVANCED_ENABLED == 'true'
-    name: Analyze GitHub Actions
+      - name: Verify production Swift extraction
+        run: |
+          set -euo pipefail
+          python3 scripts/verify_codeql_sources.py "$RUNNER_TEMP/docknet-codeql-db/swift/src.zip"
+          "$CODEQL_DIST/codeql" query run --database="$RUNNER_TEMP/docknet-codeql-db/swift" \
+            --output="$RUNNER_TEMP/coverage.bqrs" .github/codeql/swift-coverage/Coverage.ql
+          "$CODEQL_DIST/codeql" bqrs decode --format=csv \
+            --output="$RUNNER_TEMP/coverage.csv" "$RUNNER_TEMP/coverage.bqrs"
+          python3 scripts/verify_codeql_coverage.py "$RUNNER_TEMP/coverage.csv"
+
+  interpreted:
+    name: Analyze ${{ matrix.language }}
+    needs: changes
+    if: needs.changes.outputs.interpreted != '[]'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language: ${{ fromJSON(needs.changes.outputs.interpreted) }}
     steps:
       - uses: actions/checkout@v7
-      - name: Initialize Actions CodeQL
-        uses: github/codeql-action/init@v4
+      - uses: github/codeql-action/init@v4
         with:
-          languages: actions
+          languages: ${{ matrix.language }}
           build-mode: none
-      - name: Analyze GitHub Actions
-        uses: github/codeql-action/analyze@v4
+      - uses: github/codeql-action/analyze@v4
         with:
-          category: /language:actions
+          category: /language:${{ matrix.language }}
+
+  gate:
+    name: CodeQL selection gate
+    if: always()
+    needs: [changes, swift, interpreted]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CHANGES: ${{ needs.changes.result }}
+      SWIFT_REQUIRED: ${{ needs.changes.outputs.swift }}
+      INTERPRETED_REQUIRED: ${{ needs.changes.outputs.interpreted }}
+      SWIFT_RESULT: ${{ needs.swift.result }}
+      INTERPRETED_RESULT: ${{ needs.interpreted.result }}
+    steps:
+      - name: Verify selected analyses completed
+        run: |
+          set -euo pipefail
+          [[ "$CHANGES" == success ]]
+          case "$SWIFT_REQUIRED:$SWIFT_RESULT" in
+            true:success|false:skipped) ;;
+            *) exit 1 ;;
+          esac
+          case "$INTERPRETED_REQUIRED:$INTERPRETED_RESULT" in
+            '[]:skipped'|'["python"]:success'|'["actions"]:success'|'["python","actions"]:success') ;;
+            *) exit 1 ;;
+          esac
