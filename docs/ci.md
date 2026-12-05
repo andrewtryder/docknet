@@ -111,3 +111,5 @@ passed. This one sequential comparison shows no measurable speedup; it is not a
 hosted-runner benchmark, and the combined run followed the baseline with warmer
 OS caches. The combined command still avoids a second test invocation. Recheck
 hosted timings before attributing a performance gain to consolidation.
+
+<!-- temporary validation -->
