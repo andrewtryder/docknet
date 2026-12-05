@@ -111,14 +111,14 @@ jobs:
           UI: ${{ needs.changes.outputs.ui }}
           WORKFLOWS: ${{ needs.changes.outputs.workflows }}
         run: |
-          test "$CHANGES_RESULT" = success
+          test "$CHANGES_RESULT" = success || exit 1
           for value in "$QUALITY" "$UNIT" "$UI" "$WORKFLOWS"; do
             case "$value" in true|false) ;; *) exit 1 ;; esac
           done
           if [ "$UNIT" = true ] || [ "$UI" = true ]; then
-            test "$QUALITY" = true
+            test "$QUALITY" = true || exit 1
           else
-            test "$QUALITY" = false
+            test "$QUALITY" = false || exit 1
           fi
           if [ "$QUALITY" = true ]; then
             test "$MACOS_RESULT" = success

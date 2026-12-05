@@ -3,7 +3,6 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
   schedule:
     - cron: '23 7 * * 1'
   workflow_dispatch:
@@ -127,7 +126,7 @@ jobs:
       - name: Verify selected analyses completed
         run: |
           set -euo pipefail
-          [[ "$CHANGES" == success ]]
+          [[ "$CHANGES" == success ]] || exit 1
           case "$SWIFT_REQUIRED:$SWIFT_RESULT" in
             true:success|false:skipped) ;;
             *) exit 1 ;;

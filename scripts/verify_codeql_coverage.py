@@ -27,7 +27,7 @@ def main() -> int:
             if len(row) != 3 or int(row[1]) <= 0 or int(row[2]) < 0:
                 raise ValueError(f"Invalid coverage row: {row!r}")
             scanned.add(row[0])
-            errors[row[0]] = int(row[2])
+            errors[row[0]] = max(errors.get(row[0], 0), int(row[2]))
         missing_production = []
         for group in GROUPS:
             expected = {path for path in tracked if path.startswith(group + "/")}

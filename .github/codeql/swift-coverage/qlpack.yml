@@ -1,4 +1,4 @@
-name: sunsethue/coverage
+name: docknet/coverage
 version: 0.0.1
 dependencies:
   codeql/swift-all: "*"
