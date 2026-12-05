@@ -10,6 +10,7 @@ LANGUAGES = ('swift', 'python', 'actions')
 VERSION = r'\d+\.\d+\.\d+'
 PATTERNS = {
     '.release-please-manifest.json': (rf'(?m)^(  "\.": ")({VERSION})("\s*)$', 1),
+    'version.txt': (rf'\A()({VERSION})(\n)\Z', 1),
     'project.yml': (rf'(?m)^(        MARKETING_VERSION: )({VERSION})(\s*)$', 1),
     'DockNet.xcodeproj/project.pbxproj': (rf'(?m)^(\s*MARKETING_VERSION = )({VERSION})(; /\* x-release-please-version \*/)$', 2),
 }

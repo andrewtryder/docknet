@@ -79,8 +79,21 @@ class CodeQLSelectionTests(unittest.TestCase):
         self.assertEqual(self.commit(), set(module.LANGUAGES))
 
     def test_release_metadata_mode_change(self):
+        for name in ('project.yml', 'version.txt'):
+            with self.subTest(path=name):
+                self.git('reset', '--hard', self.base)
+                self.release()
+                Path(name).chmod(0o755)
+                self.assertEqual(self.commit(), set(module.LANGUAGES))
+
+    def test_version_file_must_match_exactly(self):
         self.release()
-        Path('project.yml').chmod(0o755)
+        Path('version.txt').write_text('99.99.99\n')
+        self.assertEqual(self.commit(), set(module.LANGUAGES))
+        self.git('reset', '--hard', self.base)
+        self.release()
+        with Path('version.txt').open('a') as version_file:
+            version_file.write('unexpected\n')
         self.assertEqual(self.commit(), set(module.LANGUAGES))
 
     def test_downgrade_requires_full_analysis(self):
