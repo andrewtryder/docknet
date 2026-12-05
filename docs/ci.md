@@ -79,6 +79,15 @@ Skipping both release PR and merge scans could avoid about 25m 44s of macOS
 execution per qualifying release based on that single run; actual savings and
 queue times vary.
 
+In the first hosted selective-workflow [PR run](https://github.com/andrewtryder/docknet/actions/runs/47461711657),
+Swift took 17m 18s, including 15m 13s instrumented build and 1m 5s in the
+analysis step; the job started about 10s after the workflow. The database
+contained extracted code for all 29 production files and no production compiler
+errors; all nine test files were intentionally excluded. The Swift compiler
+targeted `arm64-apple-macos13.0`. These are single-run observations, not a
+controlled speed comparison. Temporary hosted documentation and exact-version
+PRs both skipped Swift; a Python-only PR ran Python and skipped Swift.
+
 For rollback, restore the prior workflow and confirm all language analyses upload.
 If reverting to default CodeQL instead, an administrator must configure it and
 verify its uploads before disabling advanced setup; do not change security
