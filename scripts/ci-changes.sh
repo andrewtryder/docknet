@@ -7,12 +7,15 @@ unit=false
 ui=false
 quality=false
 workflows=false
-if ! git cat-file -e "${base}^{commit}" 2>/dev/null || ! git cat-file -e "${head}^{commit}" 2>/dev/null; then
+if ! git cat-file -e "${base}^{commit}" 2>/dev/null || ! git cat-file -e "${head}^{commit}" 2>/dev/null || ! git merge-base --is-ancestor "$base" "$head"; then
     unit=true; ui=true; quality=true; workflows=true
 else
     changes=$(mktemp)
     trap 'rm -f "$changes"' EXIT
     git diff --name-only --no-renames -z "$base" "$head" > "$changes"
+    if [[ ! -s "$changes" ]]; then
+        unit=true; ui=true; quality=true; workflows=true
+    fi
     while IFS= read -r -d '' path; do
         case "$path" in
             README.md|AGENTS.md|CHANGELOG.md|LICENSE|docs/*|assets/*|.github/dependabot.yml) ;;

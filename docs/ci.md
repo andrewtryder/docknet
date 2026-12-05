@@ -37,31 +37,62 @@ proof is usable even if GitHub omits step details. A pending run gets
 up to 10 minutes to finish; if no qualifying result is available, the release
 job runs all four checks on the tagged commit itself. A lookup failure also falls
 back to full validation. The release job checks out the resolved SHA and checks
-that the tag still points to it before publishing. Existing package, signature,
+that the tag still points to it before publishing. It verifies that the tag,
+manifest, XcodeGen input and generated project versions agree before packaging.
+Existing package, signature,
 architecture and checksum checks remain in the release script. GitHub Actions
 runs and their job details must remain available for CI reuse; expired or partial
 runs simply trigger the fallback.
 
-The [advanced CodeQL workflow](../.github/workflows/codeql.yml) scans Actions
-on Linux and builds the app explicitly for Swift on Apple Silicon. Default
-CodeQL setup is disabled, and the repository variable `CODEQL_ADVANCED_ENABLED`
-is set to `true`. Relevant source/configuration changes, a weekly schedule, and
-manual dispatch trigger the workflow. Test-only changes also trigger Swift
-analysis. Keep the variable enabled while advanced scanning is in use; when it
-is unset or different from `true`, both jobs are skipped.
+The [advanced CodeQL workflow](../.github/workflows/codeql.yml) first classifies
+actual ancestor diffs on Linux. Documentation and Swift test-only changes skip
+production analysis; Known Python release tooling and regression tests select Python; unknown scripts select all. The app
+scheme builds the `DockNet` target, while tests are built only for the test
+action. Build, dependency, security, workflow and unknown changes select Swift,
+Python and Actions; missing or divergent history, empty diffs, deletions and
+mode changes select all. Manual and weekly scans select all languages. Runs do
+not cancel one another, protecting pending production and scheduled scans.
 
-Both languages uploaded successful analyses on `main` in [run 47257807289](https://github.com/andrewtryder/docknet/actions/runs/47257807289).
-The Swift job took 12m 52s after starting, including an 11m 9s instrumented
-build; it waited about 21 minutes before the job started. This single hosted
-run did not meet the proposed under-10-minute execution target and queue times
-remain outside repository control.
+Release metadata skips Swift only if the manifest, `project.yml` and both
+project version fields make the same exact version transition, have regular
+file modes, and contain no other changes. This is independent of release CI
+reuse: metadata-only CI is never proof of full validation. Python is development
+infrastructure and is not an app runtime dependency. The production app scheme
+intentionally excludes test targets; the extraction report counts those files
+separately. The Swift job verifies every tracked production Swift file in the
+source archive and in the semantic database, and checks per-file compiler errors.
+The selection gate rejects missing, failed, canceled and unexpectedly skipped
+selected jobs; an unset `CODEQL_ADVANCED_ENABLED` fails the classifier explicitly.
+`CI / Build & Test` remains the required check; CodeQL is not a new branch rule.
 
-If advanced scanning must be rolled back, restore GitHub's default CodeQL setup
-and confirm its scans run before disabling the advanced workflow or unsetting
-`CODEQL_ADVANCED_ENABLED`. Default setup blocks advanced uploads and can
-disable advanced workflows. When switching back, follow [GitHub's advanced
-setup instructions](https://docs.github.com/en/code-security/how-tos/find-and-fix-code-vulnerabilities/configure-code-scanning/configuring-advanced-setup-for-code-scanning),
-then confirm both languages upload results.
+The Swift build uses Xcode 16.4 on `macos-15`, arm64, a fresh derived-data
+folder, disabled signing and disabled compiler caching. GitHub recommends these
+tracing settings for Swift; review [GitHub's Swift guidance](https://docs.github.com/en/code-security/tutorials/customize-code-scanning/prepare-code-for-analysis)
+when updating CodeQL or Xcode. The app remains macOS 13 compatible. If coverage
+fails, inspect the database query, archive and instrumented build log before
+changing production source lists. Retry failed runs after correcting the cause.
+
+Previously, [run 47257807289](https://github.com/andrewtryder/docknet/actions/runs/47257807289)
+took 12m 52s for Swift, including 11m 9s instrumented compilation, after about
+21m waiting for a runner. This is one observation, not a controlled benchmark.
+Skipping both release PR and merge scans could avoid about 25m 44s of macOS
+execution per qualifying release based on that single run; actual savings and
+queue times vary.
+
+In the first hosted selective-workflow [PR run](https://github.com/andrewtryder/docknet/actions/runs/47461711657),
+Swift took 17m 18s, including 15m 13s instrumented build and 1m 5s in the
+analysis step; the job started about 10s after the workflow. The database
+contained extracted code for all 29 production files and no production compiler
+errors; all nine test files were intentionally excluded. The Swift compiler
+targeted `arm64-apple-macos13.0`. These are single-run observations, not a
+controlled speed comparison. Temporary hosted documentation and exact-version
+PRs both skipped Swift; a Python-only PR ran Python and skipped Swift.
+
+For rollback, restore the prior workflow and confirm all language analyses upload.
+If reverting to default CodeQL instead, an administrator must configure it and
+verify its uploads before disabling advanced setup; do not change security
+settings or required checks as part of routine recovery. See [GitHub's advanced
+setup instructions](https://docs.github.com/en/code-security/how-tos/find-and-fix-code-vulnerabilities/configure-code-scanning/configuring-advanced-setup-for-code-scanning).
 
 A portable core is a separate architectural change. `NetworkInterfaceInfo`,
 `WiredInterfaceState`, `EthernetHealthState`, `PhysicalTransport`, and

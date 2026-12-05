@@ -54,17 +54,22 @@ if [ ! -d "${APP_PATH}" ]; then
     exit 1
 fi
 
+if [ -n "$(find "${APP_PATH}" \( -name '*.py' -o -name 'Python.framework' \) -print -quit)" ]; then
+    echo "ERROR: Development Python tooling must not be bundled in the app." >&2
+    exit 1
+fi
+
 echo "--> Verifying Architecture with lipo..."
 file "${BINARY_PATH}"
 LIPO_OUTPUT="$(lipo -info "${BINARY_PATH}")"
 echo "${LIPO_OUTPUT}"
 
-if ! echo "${LIPO_OUTPUT}" | grep -q "arm64"; then
+if ! grep -q "arm64" <<< "${LIPO_OUTPUT}"; then
     echo "ERROR: arm64 architecture missing from ${BINARY_PATH}" >&2
     exit 1
 fi
 
-if echo "${LIPO_OUTPUT}" | grep -q "x86_64"; then
+if grep -q "x86_64" <<< "${LIPO_OUTPUT}"; then
     echo "ERROR: x86_64 architecture unexpectedly present in ${BINARY_PATH}" >&2
     exit 1
 fi
@@ -120,6 +125,7 @@ echo "--> Generating SHA-256 Checksum..."
 (
     cd "${DIST_DIR}"
     shasum -a 256 "${DMG_NAME}" > "${CHECKSUM_NAME}"
+    shasum -a 256 -c "${CHECKSUM_NAME}"
 )
 
 echo "=================================================="

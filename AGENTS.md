@@ -13,3 +13,7 @@
   validation fallback when CI is unavailable or partial.
 - Unknown changed paths must continue to request full CI validation. Keep the
   required `Build & Test` gate present even for documentation-only changes.
+
+- CodeQL selects languages from Git diffs; ambiguous changes must scan all languages.
+  Preserve version consistency checks, semantic Swift extraction verification, the
+  selection gate, and the scheduled and manual full scans. Python is CI tooling only.

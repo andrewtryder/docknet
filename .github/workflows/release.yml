@@ -90,13 +90,15 @@ jobs:
           major=$(xcodebuild -version | awk '/^Xcode / { split($2, v, "."); print v[1] }')
           test "$major" -ge 15
 
+      - name: Verify release version metadata
+        run: python3 scripts/verify_release_version.py "$VERSION"
+
       - name: Validate tagged commit when full CI is unavailable
         if: needs.validation.outputs.reuse_ci != 'true'
         run: |
           make format-check
           make lint
-          make test-unit
-          make test-ui
+          make test-all
 
       - name: Build Apple Silicon Release DMG
         run: |
