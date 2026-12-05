@@ -193,3 +193,5 @@ public struct PhysicalTransportResolver: Sendable {
         return .none
     }
 }
+
+// Temporary selection validation.
