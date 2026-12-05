@@ -37,7 +37,9 @@ proof is usable even if GitHub omits step details. A pending run gets
 up to 10 minutes to finish; if no qualifying result is available, the release
 job runs all four checks on the tagged commit itself. A lookup failure also falls
 back to full validation. The release job checks out the resolved SHA and checks
-that the tag still points to it before publishing. Existing package, signature,
+that the tag still points to it before publishing. It verifies that the tag,
+manifest, XcodeGen input and generated project versions agree before packaging.
+Existing package, signature,
 architecture and checksum checks remain in the release script. GitHub Actions
 runs and their job details must remain available for CI reuse; expired or partial
 runs simply trigger the fallback.

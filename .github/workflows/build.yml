@@ -117,6 +117,8 @@ jobs:
           done
           if [ "$UNIT" = true ] || [ "$UI" = true ]; then
             test "$QUALITY" = true
+          else
+            test "$QUALITY" = false
           fi
           if [ "$QUALITY" = true ]; then
             test "$MACOS_RESULT" = success
