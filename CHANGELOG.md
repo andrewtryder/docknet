@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.5.3](https://github.com/andrewtryder/docknet/compare/v2.5.2...v2.5.3) (2026-12-05)
+
+
+### Performance Improvements
+
+* **ci:** optimize CodeQL selection and release validation ([#10](https://github.com/andrewtryder/docknet/issues/10)) ([003ff59](https://github.com/andrewtryder/docknet/commit/003ff590c20dd550039bdd2ac5d3b1010a11739f))
+
 ## [2.5.2](https://github.com/andrewtryder/docknet/compare/v2.5.1...v2.5.2) (2026-12-04)
 
 
